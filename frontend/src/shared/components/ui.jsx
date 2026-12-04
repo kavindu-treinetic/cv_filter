@@ -1,0 +1,10 @@
+import React,{useState} from 'react';
+export function useAction(){const [busy,setBusy]=useState(false),[error,setError]=useState(''),[warnings,setWarnings]=useState([]);async function run(fn){setBusy(true);setError('');setWarnings([]);try{return await fn();}catch(e){setError(e.message);return null;}finally{setBusy(false);}}function unwrap(r){if(r.degraded||r.data?.degraded||r.warnings?.length)setWarnings(w=>[...new Set([...w,...(r.degraded||r.data?.degraded?['Limited mode: some AI features used fallback.']:[]),...(r.warnings||[])])]);return r.data;}return {busy,error,warnings,run,unwrap};}
+export function Status({action}){return <>{action.busy&&<p className="notice" role="status">Working… AI requests may take a few minutes.</p>}{action.error&&<p className="error" role="alert">{action.error}</p>}{action.warnings.map(w=><p className="warning" key={w}>{w}</p>)}</>}
+export function Card({title,children}){return <section className="card">{title&&<h2>{title}</h2>}{children}</section>}
+export function Select({label,value,onChange,items=[],placeholder='Select…',getLabel=x=>x.label||x.title||x.original_name||x.id}){return <label>{label}<select value={value} onChange={e=>onChange(e.target.value)}><option value="">{placeholder}</option>{items.map(x=><option key={x.id} value={x.id}>{getLabel(x)}</option>)}</select></label>}
+export function Upload({multiple=false,onChange}){return <input type="file" accept=".pdf,.doc,.docx" multiple={multiple} onChange={e=>onChange(Array.from(e.target.files))}/>}
+export function validateFile(f){if(!f)throw Error('Choose a document first.');if(f.size>5*1024*1024)throw Error('Maximum file size is 5 MB.');if(!/\.(pdf|docx?)$/i.test(f.name))throw Error('Use PDF, DOC or DOCX.');return f;}
+export const pct=x=>x==null?'—':`${Math.round(x*100)}%`;
+export function Score({value}){return <div className="score"><strong>{value==null?'—':`${value}%`}</strong><progress max="100" value={value||0}/></div>}
+export function Tags({items=[]}){return <div className="tags">{items.map((x,i)=><span key={i}>{typeof x==='string'?x:x.name}</span>)}</div>}
