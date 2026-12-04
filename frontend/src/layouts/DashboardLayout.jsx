@@ -2,8 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { health } from '../shared/services/health.js';
 import { useSession } from '../shared/services/session.js';
-import { Avatar, Icon } from '../shared/components/ui.jsx';
-import { num } from '../shared/services/format.js';
+import { Avatar, Banner, Icon } from '../shared/components/ui.jsx';
 
 const NAV = {
   applicant: [
@@ -33,29 +32,24 @@ const NAV = {
   ],
 };
 
-function ModelEndpoint() {
-  const [h, setH] = useState(null);
+/** Invisible while everything works; warns only when the server, database or AI model is down. */
+function ServiceNotice() {
+  const [problem, setProblem] = useState('');
   useEffect(() => {
     let alive = true;
-    const check = () => health().then((r) => alive && setH(r.data)).catch(() => alive && setH({ api: 'down' }));
+    const check = () => health()
+      .then((r) => {
+        if (!alive) return;
+        if (r.data.mongo === 'down') setProblem('The database is unavailable, so data cannot be loaded or saved.');
+        else if (r.data.llm === 'down') setProblem('The AI model is offline. Features still work and show standard results.');
+        else setProblem('');
+      })
+      .catch(() => alive && setProblem('The server cannot be reached.'));
     check();
     const t = setInterval(check, 30000);
     return () => { alive = false; clearInterval(t); };
   }, []);
-  const state = !h ? '' : h.api === 'down' ? 'down' : h.llm;
-  const text = !h ? 'checking…' : h.api === 'down' ? 'API unreachable' : h.llm === 'ok' ? 'online' : h.llm === 'degraded' ? 'degraded' : 'offline';
-  return (
-    <div className="endpoint" title={h?.mongo === 'down' ? 'MongoDB is down' : undefined}>
-      <div className="label">Model endpoint</div>
-      <div className="model"><span className={`dot ${state}`} />{h?.model || 'gemma4:26b'} · {text}</div>
-      {h && h.api !== 'down' && (
-        <div className="sub">
-          Circuit {h.llm_circuit?.replace('_', '-')}{h.llm_latency_p50_ms != null && ` · p50 ${num(h.llm_latency_p50_ms / 1000, 1)} s`}
-          {h.mongo === 'down' && ' · DB down'}
-        </div>
-      )}
-    </div>
-  );
+  return problem ? <div className="mb no-print"><Banner tone="warn">{problem}</Banner></div> : null;
 }
 
 export default function DashboardLayout() {
@@ -80,7 +74,6 @@ export default function DashboardLayout() {
           </React.Fragment>
         ))}
         <div className="sidebar-foot">
-          <ModelEndpoint />
           <div className="account">
             <Avatar text={initials} size={34} />
             <div className="who"><strong>{user.full_name}</strong><small>{user.company_name || user.email}</small></div>
@@ -88,7 +81,7 @@ export default function DashboardLayout() {
           </div>
         </div>
       </aside>
-      <main className="main"><Outlet /></main>
+      <main className="main"><ServiceNotice /><Outlet /></main>
     </div>
   );
 }
