@@ -1,0 +1,55 @@
+# Full stack, production-like:  cp .env.example .env && docker compose up -d --build
+# API: http://localhost:8000/api   ·   Swagger: http://localhost:8000/docs
+name: cv-filter
+
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    # not published to the host: only reachable by the backend
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    # run as your host user so files in ./data/uploads stay owned by you
+    user: "${UID:-1000}:${GID:-1000}"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      MONGO_URI: mongodb://mongo:27017
+      UPLOAD_DIR: /app/data/uploads
+    volumes:
+      - ./data/uploads:/app/data/uploads
+    ports:
+      - "8000:8000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/health', timeout=5).status == 200 else 1)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  # Enable once ./frontend exists (nginx serving the built SPA, proxying /api -> backend:8000):
+  # frontend:
+  #   build: ./frontend
+  #   restart: unless-stopped
+  #   ports:
+  #     - "8080:80"
+  #   depends_on:
+  #     backend:
+  #       condition: service_healthy
+
+volumes:
+  mongo_data:
