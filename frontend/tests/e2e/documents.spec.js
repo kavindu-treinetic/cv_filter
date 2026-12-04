@@ -47,8 +47,14 @@ test.describe('Documents & error handling', () => {
     await expect(page.locator('tr', { hasText: 'cv_legacy_word.doc' }).getByRole('button', { name: 'Extract' })).toBeVisible();
   });
 
-  test('model endpoint widget reports the LLM status', async ({ page }) => {
-    await expect(page.locator('.endpoint')).toContainText('gemma4:26b');
-    await expect(page.locator('.endpoint .dot')).toHaveClass(/ok|degraded|down/);
+  test('sidebar has no model widget; a warning appears only when the AI model is offline', async ({ page }) => {
+    await expect(page.locator('.sidebar')).not.toContainText('Model endpoint');
+    await expect(page.getByText('The AI model is offline')).toHaveCount(0);
+
+    await page.route('**/api/health', (route) => route.fulfill({
+      json: { data: { api: 'ok', mongo: 'ok', llm: 'down' }, degraded: true, warnings: [] },
+    }));
+    await page.reload();
+    await expect(page.locator('.main .banner.warn')).toContainText('The AI model is offline');
   });
 });

@@ -31,7 +31,7 @@ automatically when :5173 is free. Reports: `npx playwright show-report`.
 | `tests/e2e/auth.spec.js` | Sign-in screen for anonymous users, wrong password, applicant & recruiter self sign-up, duplicate e-mail, role-based routing, session restore |
 | `tests/e2e/applicant.spec.js` | Upload CV → skills with verbatim evidence → gap analysis (published job + pasted JD) → 4-week roadmap with plan checks + Markdown export → job matches + apply → job board → dashboard & history |
 | `tests/e2e/recruiter.spec.js` | Post job (requirements extracted) → edit requirements (alias `k8s` → Kubernetes, version bump) → evaluate 3 CVs → ranking, recommendation, **prompt-injection CV ranked last** → blind toggle + CV profile → skill graph selection & filters → dashboard → close/reopen |
-| `tests/e2e/documents.spec.js` | Client-side file-type validation, server magic-byte rejection, JD upload / details / confirmed delete, legacy `.doc`, model-endpoint widget |
+| `tests/e2e/documents.spec.js` | Client-side file-type validation, server magic-byte rejection, JD upload / details / confirmed delete, legacy `.doc`, offline-AI warning |
 
 The journeys call the real `gemma4:26b` endpoint, so they take a few minutes. If the model is down they still pass
 through the fallback path (the UI shows "fallback" badges instead).
@@ -42,7 +42,7 @@ through the fallback path (the UI shows "fallback" badges instead).
 src/
 ├── App.jsx                     session + toasts
 ├── routes/AppRouter.jsx        role-based routes
-├── layouts/DashboardLayout.jsx sidebar, navigation, live model-endpoint widget (/api/health)
+├── layouts/DashboardLayout.jsx sidebar, navigation, service warning (/api/health)
 ├── styles/index.css            design system (colours, cards, badges, tables, timeline, graph)
 ├── shared/
 │   ├── components/ui.jsx        buttons, cards, forms, modals, toasts, AI progress, data hooks
@@ -62,7 +62,7 @@ src/
 
 | API | Screen |
 |---|---|
-| `GET /api/health` | Sidebar "Model endpoint" widget (status, circuit, p50 latency) |
+| `GET /api/health` | Warning banner, shown only when the server, database or AI model is down |
 | `POST /api/auth/signup`, `/login`, `GET /me` | AuthPage, session restore in App |
 | `POST/GET/DELETE /api/files…`, `/download` | Documents page, CV picker, JD upload in gap analysis / job posting / evaluation |
 | `POST/GET /api/profiles…` | CV picker, Documents, dashboard skill profile, recruiter CV modals |

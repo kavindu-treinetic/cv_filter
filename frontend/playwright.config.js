@@ -17,6 +17,8 @@ export default defineConfig({
     baseURL: process.env.BASE_URL || 'http://localhost:5173',
     channel: process.env.PW_CHANNEL || 'chrome',
     headless: process.env.HEADED ? false : true,
+    // SLOWMO=500 pauses that many ms between actions, so a headed run can be followed by eye
+    launchOptions: { slowMo: Number(process.env.SLOWMO || 0) },
     viewport: { width: 1440, height: 900 },
     actionTimeout: 15_000,
     navigationTimeout: 30_000,
