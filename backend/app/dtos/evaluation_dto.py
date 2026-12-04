@@ -2,6 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.dtos.match_dto import ScoreBreakdown
 from app.entities.evaluation import EvaluationStatus, Progress
 
 
@@ -27,6 +28,7 @@ class RankedCandidate(BaseModel):
     nice_to_have_coverage: float
     experience_fit: float
     total_years_experience: float | None
+    breakdown: ScoreBreakdown
     matched_skills: list[str]
     partial_skills: list[str]
     missing_skills: list[str]

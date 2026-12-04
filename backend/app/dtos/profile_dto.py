@@ -32,6 +32,7 @@ class ProfileResponse(BaseModel):
 class ProfileSummaryResponse(BaseModel):
     id: str
     file_id: str
+    file_name: str | None  # original upload name (only ever shown to the owner)
     label: str
     status: ProfileStatus
     skill_count: int
@@ -39,6 +40,6 @@ class ProfileSummaryResponse(BaseModel):
     created_at: datetime
 
     @classmethod
-    def from_entity(cls, p: CvProfile) -> "ProfileSummaryResponse":
-        return cls(id=p.id, file_id=p.file_id, label=p.label, status=p.status, skill_count=len(p.skills),  # type: ignore[arg-type]
+    def from_entity(cls, p: CvProfile, file_name: str | None = None) -> "ProfileSummaryResponse":
+        return cls(id=p.id, file_id=p.file_id, file_name=file_name, label=p.label, status=p.status, skill_count=len(p.skills),  # type: ignore[arg-type]
                    total_years_experience=p.total_years_experience, created_at=p.created_at)

@@ -19,7 +19,7 @@ async def create_profile(body: CreateProfileRequest, user: User = Depends(get_cu
 
 @router.get("", response_model=ApiResponse[list[ProfileSummaryResponse]], summary="My CV profiles")
 async def list_profiles(user: User = Depends(get_current_user), services: ServiceFactory = Depends(get_services)):
-    return ApiResponse(data=[ProfileSummaryResponse.from_entity(p) for p in await services.profiles.list_own(user)])
+    return ApiResponse(data=[ProfileSummaryResponse.from_entity(p, name) for p, name in await services.profiles.list_own(user)])
 
 
 @router.get("/{profile_id}", response_model=ApiResponse[ProfileResponse],

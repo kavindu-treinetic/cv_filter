@@ -22,5 +22,7 @@ class HealthService:
         else:
             llm = "ok"
         stats = await self.llm_calls.stats_since(60) if mongo_ok else {}
+        p50 = await self.llm_calls.latency_p50_ms(60) if mongo_ok else None
         return HealthResponse(api="ok", mongo="ok" if mongo_ok else "down", llm=llm, llm_circuit=circuit,
+                              model=self.llm.settings.ollama_model, llm_latency_p50_ms=p50,
                               llm_calls_last_hour=stats, doc_support=doc_support_available())

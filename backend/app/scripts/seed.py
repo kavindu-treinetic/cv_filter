@@ -4,8 +4,8 @@
     python -m app.scripts.seed --reset    # deletes the demo recruiter's jobs first
 
 Demo logins (local only):
-    recruiter@demo.local / Demo@12345
-    applicant@demo.local / Demo@12345
+    recruiter@example.com / Demo@12345
+    applicant@example.com / Demo@12345
 """
 
 import argparse
@@ -100,8 +100,8 @@ async def main(reset: bool) -> None:
     users, jobs = UserRepository(mongo.db), JobRepository(mongo.db)
     normalizer = SkillNormalizer(Taxonomy.load())
 
-    recruiter = await _user(users, "recruiter@demo.local", "recruiter", "Demo Recruiter", "Demo Talent Co")
-    await _user(users, "applicant@demo.local", "applicant", "Demo Applicant", None)
+    recruiter = await _user(users, "recruiter@example.com", "recruiter", "Demo Recruiter", "Demo Talent Co")
+    await _user(users, "applicant@example.com", "applicant", "Demo Applicant", None)
 
     if reset:
         deleted = await jobs.delete_many({"created_by": to_object_id(recruiter.id)})
@@ -128,7 +128,7 @@ async def main(reset: bool) -> None:
         created += 1
 
     print(f"Seed complete: {created} job(s) created, {len(existing)} already existed.")
-    print(f"Logins: recruiter@demo.local / {PASSWORD}   applicant@demo.local / {PASSWORD}")
+    print(f"Logins: recruiter@example.com / {PASSWORD}   applicant@example.com / {PASSWORD}")
     await mongo.close()
 
 

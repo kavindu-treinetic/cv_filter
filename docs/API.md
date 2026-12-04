@@ -87,7 +87,7 @@ GET  /api/auth/me
     "expires_in": 28800,
     "user": {
       "id": "6750a1f2c3d4e5f6a7b8c9d0",
-      "email": "applicant@demo.local",
+      "email": "applicant@example.com",
       "role": "applicant",
       "full_name": "Demo Applicant",
       "company_name": null,
@@ -99,7 +99,7 @@ GET  /api/auth/me
 }
 ```
 
-Demo accounts (after `python -m app.scripts.seed`): `applicant@demo.local` / `recruiter@demo.local`, password `Demo@12345`.
+Demo accounts (after `python -m app.scripts.seed`): `applicant@example.com` / `recruiter@example.com`, password `Demo@12345`.
 
 ---
 
@@ -144,6 +144,8 @@ Use it for the global "AI status" indicator (poll every ~30 s).
     "api": "ok",
     "mongo": "ok",
     "llm": "ok",
+    "model": "gemma4:26b",
+    "llm_latency_p50_ms": 3853,
     "llm_circuit": "closed",
     "llm_calls_last_hour": { "ok": 12, "recovered": 1 },
     "doc_support": true
@@ -153,6 +155,7 @@ Use it for the global "AI status" indicator (poll every ~30 s).
 }
 ```
 `llm`: `ok` | `degraded` (recent failures) | `down` (unreachable or circuit open → expect `degraded: true` responses).
+`llm_latency_p50_ms`: median LLM call time over the last hour (`null` if no calls), handy for the "model endpoint" widget.
 `doc_support: false` means `.doc` uploads will be rejected by this server (pdf/docx still work).
 
 ### Files
@@ -221,7 +224,7 @@ Body: `{ "file_id": "..." }`. Cached per file: calling it again returns the same
 
 | Endpoint | Description |
 |---|---|
-| `GET /api/profiles` | My profiles → `ProfileSummary[]` (`id, file_id, label, status, skill_count, total_years_experience, created_at`) |
+| `GET /api/profiles` | My profiles → `ProfileSummary[]` (`id, file_id, file_name, label, status, skill_count, total_years_experience, created_at`). `file_name` is the original upload name, so show it in CV pickers |
 | `GET /api/profiles/{id}` | Profile detail (owner, or a recruiter whose job this applicant applied to) |
 
 ### Jobs (browse)
@@ -273,7 +276,14 @@ Body: `profile_id` plus **exactly one** of:
     "profile_id": "6750a3...",
     "job": { "id": "6750b0...", "title": "Senior Java Backend Engineer", "company": "Nimbus Fintech",
              "location": "Colombo", "employment_type": "full_time", "seniority": "senior" },
-    "match": { "score": 88.8, "must_have_coverage": 1.0, "nice_to_have_coverage": 0.333, "experience_fit": 1.0 },
+    "match": {
+      "score": 88.8, "must_have_coverage": 1.0, "nice_to_have_coverage": 0.333, "experience_fit": 1.0,
+      "breakdown": {
+        "must_have": 58.3, "must_have_max": 58.3, "nice_to_have": 5.5, "nice_to_have_max": 16.7,
+        "experience": 25.0, "experience_max": 25.0, "penalty": 0.0,
+        "must_have_matched": 7, "must_have_total": 7, "nice_to_have_matched": 1, "nice_to_have_total": 3
+      }
+    },
     "have": [
       { "requirement_key": "spring boot", "requirement_name": "Spring Boot", "importance": "must_have",
         "min_years": null, "status": "match", "reason_code": "exact",
@@ -300,6 +310,10 @@ Body: `profile_id` plus **exactly one** of:
 - `reason_code`: `exact` · `related` (CV has a related skill, `cv_skill_name` tells which, e.g. Docker for
   Kubernetes) · `years_below_min` (has it, fewer years than `min_years`) · `absent`.
 - Same CV + same job again returns the cached analysis instantly.
+- **`breakdown`** (also on recommendations and evaluation rankings) explains the score in points:
+  `must_have + nice_to_have + experience = score`. `*_max` is the most each part could give for this job,
+  and `penalty` is what the "fewer than half the must-haves" rule removed. Use it for stacked bars
+  ("Must-have 58/58 · Nice 5/17 · Experience 25/25") and for "7 / 7 must-haves" counts.
 
 `GET /api/applicant/gap-analyses` → list `{id, job, score, degraded, created_at}` · `GET /api/applicant/gap-analyses/{id}` → detail.
 
@@ -354,6 +368,7 @@ Phases always cover weeks `1..timeframe_weeks` without gaps (1-week phases up to
         "score": 88.8,
         "must_have_coverage": 1.0,
         "experience_fit": 1.0,
+        "breakdown": { "must_have": 58.3, "must_have_max": 58.3, "nice_to_have": 5.5, "nice_to_have_max": 16.7, "experience": 25.0, "experience_max": 25.0, "penalty": 0.0, "must_have_matched": 7, "must_have_total": 7, "nice_to_have_matched": 2, "nice_to_have_total": 3 },
         "matched_skills": ["Java", "Spring Boot", "Microservices", "PostgreSQL", "Docker", "REST APIs", "Apache Kafka", "AWS"],
         "partial_skills": [],
         "missing_skills": ["Kubernetes"],
@@ -418,7 +433,7 @@ every 2 s until `status` is `done` or `failed`; show `progress.done / progress.t
     "ranking": [
       { "rank": 1, "profile_id": "6750a3...", "label": "Candidate 1", "match_id": "6750e3...",
         "score": 88.8, "must_have_coverage": 1.0, "nice_to_have_coverage": 0.333, "experience_fit": 1.0,
-        "total_years_experience": 7.8,
+        "total_years_experience": 7.8, "breakdown": { "must_have": 61.8, "must_have_max": 61.8, "...": "see §5.1" },
         "matched_skills": ["Java", "Spring Boot"], "partial_skills": [], "missing_skills": ["Terraform"] },
       { "rank": 2, "profile_id": "6750a4...", "label": "Candidate 2", "match_id": "6750e4...",
         "score": 52.5, "must_have_coverage": 0.5, "nice_to_have_coverage": 0.333, "experience_fit": 1.0,
@@ -519,7 +534,7 @@ export interface Profile {
   highest_education: { level: EducationLevel; field: string | null } | null;
   certifications: string[]; created_at: string;
 }
-export interface ProfileSummary { id: string; file_id: string; label: string; status: Profile["status"]; skill_count: number; total_years_experience: number | null; created_at: string }
+export interface ProfileSummary { id: string; file_id: string; file_name: string | null; label: string; status: Profile["status"]; skill_count: number; total_years_experience: number | null; created_at: string }
 
 // ---- jobs ----
 export type Importance = "must_have" | "nice_to_have";
@@ -539,7 +554,12 @@ export interface RequirementInput { name: string; importance: Importance; min_ye
 // ---- matching / gap analysis ----
 export type MatchStatus = "match" | "partial" | "missing";
 export type ReasonCode = "exact" | "related" | "years_below_min" | "absent";
-export interface MatchScore { score: number; must_have_coverage: number; nice_to_have_coverage: number; experience_fit: number }
+export interface ScoreBreakdown {
+  must_have: number; must_have_max: number; nice_to_have: number; nice_to_have_max: number;
+  experience: number; experience_max: number; penalty: number;
+  must_have_matched: number; must_have_total: number; nice_to_have_matched: number; nice_to_have_total: number;
+}
+export interface MatchScore { score: number; must_have_coverage: number; nice_to_have_coverage: number; experience_fit: number; breakdown: ScoreBreakdown }
 export interface GapItem {
   requirement_key: string; requirement_name: string; importance: Importance; min_years: number | null;
   status: MatchStatus; reason_code: ReasonCode; cv_skill_key: string | null; cv_skill_name: string | null;
@@ -563,7 +583,7 @@ export interface Roadmap {
 
 // ---- recommendations ----
 export interface RecommendedJob {
-  job: JobBrief; match_id: string; score: number; must_have_coverage: number; experience_fit: number;
+  job: JobBrief; match_id: string; score: number; must_have_coverage: number; experience_fit: number; breakdown: ScoreBreakdown;
   matched_skills: string[]; partial_skills: string[]; missing_skills: string[]; explanation: string | null;
 }
 export interface RecommendationResponse { profile_id: string; items: RecommendedJob[] }
@@ -581,7 +601,8 @@ export type EvaluationStatus = "queued" | "running" | "done" | "failed";
 export interface RankedCandidate {
   rank: number; profile_id: string; label: string; match_id: string; score: number;
   must_have_coverage: number; nice_to_have_coverage: number; experience_fit: number;
-  total_years_experience: number | null; matched_skills: string[]; partial_skills: string[]; missing_skills: string[];
+  total_years_experience: number | null; breakdown: ScoreBreakdown;
+  matched_skills: string[]; partial_skills: string[]; missing_skills: string[];
 }
 export interface Evaluation {
   id: string; job_id: string; status: EvaluationStatus; progress: { done: number; total: number };
@@ -602,7 +623,7 @@ export interface Graph { job_id: string; evaluation_id: string | null; nodes: Gr
 
 // ---- health ----
 export interface Health {
-  api: "ok"; mongo: "ok" | "down"; llm: "ok" | "degraded" | "down";
+  api: "ok"; mongo: "ok" | "down"; llm: "ok" | "degraded" | "down"; model: string; llm_latency_p50_ms: number | null;
   llm_circuit: "closed" | "open" | "half_open"; llm_calls_last_hour: Record<string, number>; doc_support: boolean;
 }
 ```

@@ -23,8 +23,29 @@ def flatten(text: str) -> str:
     return _WS.sub(" ", text or "").strip()
 
 
+# sentence / bullet / table-cell boundaries in flattened text
+_BOUNDARY = re.compile(r"[.;!?|]\s|\s[-\u2013\u2022]\s")
+
+
 def snippet(flat: str, start: int, end: int, max_len: int = 160) -> str:
-    """Verbatim window of `flat` around [start, end), cut at word boundaries, <= max_len chars."""
+    """Verbatim quote of `flat` containing [start, end), <= max_len chars.
+
+    Prefers the whole sentence / bullet / cell around the match; falls back to a word-bounded window."""
+    lo_s = None
+    for m in _BOUNDARY.finditer(flat, max(0, end - max_len), start):
+        lo_s = m.end()
+    if lo_s is None and end <= max_len:
+        lo_s = 0
+    m = _BOUNDARY.search(flat, end, min(len(flat), start + max_len))
+    hi_s = (m.start() + (1 if flat[m.start()] in ".!?" else 0)) if m else (len(flat) if len(flat) - start <= max_len else None)
+    if lo_s is not None and hi_s is not None and 0 < hi_s - lo_s <= max_len:
+        quote = flat[lo_s:hi_s].strip(" ,;:-|")
+        if len(quote) >= 3:
+            return quote
+    return _window(flat, start, end, max_len)
+
+
+def _window(flat: str, start: int, end: int, max_len: int) -> str:
     if end - start >= max_len:
         return flat[start : start + max_len].strip()
     pad = (max_len - (end - start)) // 2

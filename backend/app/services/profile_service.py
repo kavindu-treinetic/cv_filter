@@ -96,8 +96,10 @@ class ProfileService:
             warnings.append("No skills were detected in this CV.")
         return profile, warnings
 
-    async def list_own(self, user: User) -> list[CvProfile]:
-        return await self.profiles.list_by_owner(user.id)  # type: ignore[arg-type]
+    async def list_own(self, user: User) -> list[tuple[CvProfile, str | None]]:
+        """(profile, original file name) for the owner's profiles."""
+        names = {f.id: f.original_name for f in await self.file_service.list_own(user, "cv")}
+        return [(p, names.get(p.file_id)) for p in await self.profiles.list_by_owner(user.id)]  # type: ignore[arg-type]
 
     async def get_owned(self, user: User, profile_id: str) -> CvProfile:
         profile = await self.profiles.get_by_id(profile_id)

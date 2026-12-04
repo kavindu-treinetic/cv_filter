@@ -17,7 +17,7 @@ First time: `cp .env.example .env` in the repo root and set `JWT_SECRET`.
 # repo root
 docker compose up -d --build
 docker compose exec backend python -m app.scripts.seed     # demo users + 15 jobs
-# API: http://localhost:8000/docs
+# App: http://localhost:8080 · API docs: http://localhost:8000/docs
 ```
 
 ### 2. MongoDB in Docker, backend on your machine (development)
@@ -39,7 +39,7 @@ or LibreOffice. Python ≥ 3.12.
 
 ### Demo data
 ```bash
-python -m app.scripts.seed            # recruiter@demo.local / applicant@demo.local, password Demo@12345
+python -m app.scripts.seed            # recruiter@example.com / applicant@example.com, password Demo@12345
 python -m app.scripts.make_samples    # sample CVs + JD in ../samples (pdf, docx, doc)
 ```
 
