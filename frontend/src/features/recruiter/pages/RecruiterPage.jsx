@@ -1,3 +1,122 @@
-import React,{useState,useEffect} from 'react';import {recruiter as api} from '../api/recruiterApi';import {files} from '../../files/api/filesApi';import {profiles} from '../../profiles/api/profilesApi';import {Card,Select,Upload,Status,useAction,validateFile,Score,Tags,pct} from '../../../shared/components/ui';
-function Graph({graph}){const [focus,F]=useState('');const types=['candidate','skill','domain','job'];const nodes=graph.nodes;const related=new Set([focus,...graph.edges.filter(e=>e.source===focus||e.target===focus).flatMap(e=>[e.source,e.target])]);const pos={};const width=1000;let height=180;types.forEach((t,i)=>{const group=nodes.filter(n=>n.type===t);group.forEach((n,j)=>{pos[n.id]={x:125+i*250,y:45+j*62};});height=Math.max(height,group.length*62+70)});return <><div className="row"><button className="secondary" onClick={()=>F('')}>Show all</button><small>Click any node to highlight its connections.</small></div><div className="graph"><svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} aria-label="Skill knowledge graph">{graph.edges.map((e,i)=>{const s=pos[e.source],t=pos[e.target];return s&&t?<line key={i} x1={s.x} y1={s.y} x2={t.x} y2={t.y} stroke="#8b9cab" strokeWidth="1.5" opacity={!focus||related.has(e.source)&&related.has(e.target)?.75:.08}><title>{e.type}</title></line>:null})}{nodes.map(n=>{const p=pos[n.id];return p&&<g key={n.id} tabIndex="0" role="button" onKeyDown={e=>{if(e.key==='Enter')F(n.id)}} onClick={()=>F(n.id)} opacity={!focus||related.has(n.id)?1:.2} style={{cursor:'pointer'}}><rect x={p.x-104} y={p.y-20} width="208" height="40" rx="10" fill={['#dbeafe','#d1fae5','#fef3c7','#ede9fe'][types.indexOf(n.type)]} stroke="#94a3b8"/><text x={p.x} y={p.y+4} textAnchor="middle" fontSize="12" fill="#172c3c">{n.label.slice(0,30)}</text><title>{n.label} · {n.type}</title></g>})}</svg></div><p className="muted">Blue: candidates · Green: skills · Gold: domains · Purple: job</p></>}
-export default function RecruiterPage(){const a=useAction();const [jobs,J]=useState([]),[job,Job]=useState(null),[id,I]=useState(''),[title,T]=useState(''),[jd,D]=useState(''),[jf,JF]=useState(null),[source,S]=useState('text'),[cvs,C]=useState([]),[ps,P]=useState([]),[picked,Pick]=useState([]),[include,Inc]=useState(false),[ev,E]=useState(null),[hist,Hist]=useState([]),[apps,A]=useState([]),[graph,G]=useState(null),[scope,Scope]=useState('relevant'),[reqs,Req]=useState([]),[edit,Edit]=useState('');async function loadJobs(){J(a.unwrap(await api.jobs()));P(a.unwrap(await profiles.list()));}async function load(id){I(id);Job(null);E(null);G(null);Hist([]);A([]);if(!id)return;const j=a.unwrap(await api.job(id));Job(j);Edit(j.title);Req(j.requirements.map(({name,importance,min_years,weight})=>({name,importance,min_years,weight})));Hist(a.unwrap(await api.evaluations(id)));A(a.unwrap(await api.applications(id)));}useEffect(()=>{a.run(loadJobs)},[]);useEffect(()=>{if(!ev||!['queued','running'].includes(ev.status))return;const controller=new AbortController();let timer;let stopped=false;async function poll(){try{const r=await api.evaluation(ev.id,controller.signal);if(stopped)return;const next=a.unwrap(r);E(next);if(['queued','running'].includes(next.status))timer=setTimeout(poll,2000);else {Hist((await api.evaluations(next.job_id)).data);P((await profiles.list()).data);}}catch(e){if(!stopped&&!controller.signal.aborted){timer=setTimeout(poll,5000);}}}timer=setTimeout(poll,2000);return()=>{stopped=true;clearTimeout(timer);controller.abort()}},[ev?.id,ev?.status]);const running=ev&&['queued','running'].includes(ev.status);return <><div className="heading"><span className="eyebrow">RECRUITER WORKSPACE</span><h1>Talent intelligence</h1><p>Define a role, evaluate CVs and explore evidence-backed skill relationships.</p></div><Status action={a}/><Card title="1 · Job postings"><div className="columns"><div><label>Optional job title<input value={title} onChange={e=>T(e.target.value)} maxLength={120}/></label><label>JD source<select value={source} onChange={e=>S(e.target.value)}><option value="text">Paste text</option><option value="file">Upload document</option></select></label>{source==='text'?<label>Job description<textarea rows={5} value={jd} onChange={e=>D(e.target.value)}/></label>:<Upload onChange={x=>JF(x[0])}/>}<button disabled={a.busy||running} onClick={()=>a.run(async()=>{if(source==='text'&&(jd.trim().length<30||jd.length>15000))throw Error('JD must contain 30–15,000 characters.');const b=source==='text'?{description:jd.trim()}:{jd_file_id:a.unwrap(await files.upload(validateFile(jf),'jd')).id};const j=a.unwrap(await api.createJob({...b,...(title.trim()?{title:title.trim()}: {})}));await loadJobs();await load(j.id);})}>Create job</button></div><Select label="Existing job" value={id} onChange={v=>a.run(()=>load(v))} items={jobs}/></div></Card>{job&&<><Card title={job.title}><p>{job.status} · Version {job.version}</p><label>Job title<input value={edit} onChange={e=>Edit(e.target.value)}/></label><div className="row"><button disabled={a.busy||running} onClick={()=>a.run(async()=>{Job(a.unwrap(await api.updateJob(id,{title:edit})));await loadJobs()})}>Save title</button><button className="secondary" disabled={a.busy||running} onClick={()=>a.run(async()=>{Job(a.unwrap(await api.updateJob(id,{status:job.status==='open'?'closed':'open'})));await loadJobs()})}>{job.status==='open'?'Close job':'Reopen job'}</button></div><details><summary>Edit requirements</summary>{reqs.map((r,i)=><div className="row" key={i}><input aria-label="Skill" value={r.name} onChange={e=>Req(reqs.map((x,j)=>j===i?{...x,name:e.target.value}:x))}/><select aria-label="Importance" value={r.importance} onChange={e=>Req(reqs.map((x,j)=>j===i?{...x,importance:e.target.value}:x))}><option value="must_have">Required</option><option value="nice_to_have">Preferred</option></select><button className="secondary" onClick={()=>Req(reqs.filter((_,j)=>j!==i))}>Remove</button></div>)}<button className="secondary" onClick={()=>Req([...reqs,{name:'',importance:'must_have'}])}>Add skill</button><button disabled={a.busy||running} onClick={()=>a.run(async()=>{if(!reqs.length||reqs.some(x=>!x.name.trim()))throw Error('Provide at least one valid skill.');const j=a.unwrap(await api.requirements(id,{requirements:reqs}));Job(j);if(ev)E({...ev,stale:true});G(null)})}>Save requirements</button></details></Card><Card title="2 · Evaluate candidates"><label>Upload up to 10 CVs<Upload multiple onChange={C}/></label><p>{cvs.map(x=>x.name).join(', ')}</p><details><summary>Include existing profiles</summary>{ps.map(p=><label className="check" key={p.id}><input type="checkbox" checked={picked.includes(p.id)} onChange={e=>Pick(e.target.checked?[...picked,p.id]:picked.filter(x=>x!==p.id))}/>{p.label}</label>)}</details><label className="check"><input type="checkbox" checked={include} onChange={e=>Inc(e.target.checked)}/>Include applicants to this job</label><button disabled={a.busy||running} onClick={()=>a.run(async()=>{if(cvs.length>10||picked.length>20)throw Error('Too many CVs or profiles.');if(!cvs.length&&!picked.length&&!include)throw Error('Choose candidates first.');cvs.forEach(validateFile);const file_ids=[];for(const f of cvs)file_ids.push(a.unwrap(await files.upload(f,'cv')).id);E(a.unwrap(await api.evaluate(id,{file_ids,profile_ids:picked,include_applicants:include})));G(null);Hist(a.unwrap(await api.evaluations(id)));})}>Start evaluation</button><Select label="Previous evaluations" value={ev?.id||''} onChange={v=>v&&a.run(async()=>{E(a.unwrap(await api.evaluation(v)));G(null)})} items={hist} getLabel={x=>`${x.status} · ${new Date(x.created_at).toLocaleString()}`}/></Card>{ev&&<Card title="Candidate evaluation"><p>Status: <b>{ev.status}</b> · {ev.progress.done}/{ev.progress.total}</p><progress max={ev.progress.total||1} value={ev.progress.done}/>{ev.error&&<p className="error">{ev.error}</p>}{ev.stale&&<p className="warning">Requirements changed. Run a new evaluation.</p>}{ev.degraded&&<p className="warning">Limited mode</p>}{ev.warnings?.map(w=><p className="warning" key={w}>{w}</p>)}{running&&<button className="secondary" onClick={()=>a.run(async()=>E(a.unwrap(await api.evaluation(ev.id))))}>Refresh status</button>}{ev.ranking.map(x=><article className="skill" key={x.profile_id}><h3>#{x.rank} {x.label}</h3><Score value={x.score}/><p>Required coverage: {pct(x.must_have_coverage)} · Experience fit: {pct(x.experience_fit)}</p><p>Matched</p><Tags items={x.matched_skills}/><p>Partial</p><Tags items={x.partial_skills}/><p>Not evidenced</p><Tags items={x.missing_skills}/></article>)}{ev.recommendation&&<div className="notice"><h3>Suggested candidate: {ev.recommendation.label}</h3><p>{ev.recommendation.reasoning}</p><h4>Risks</h4><ul>{ev.recommendation.risks.map((x,i)=><li key={i}>{x}</li>)}</ul><h4>Interview questions</h4><ul>{ev.recommendation.interview_questions.map((x,i)=><li key={i}>{x}</li>)}</ul><p>Review evidence before making any hiring decision.</p></div>}</Card>}<Card title="3 · Skill knowledge graph"><label>Scope<select value={scope} onChange={e=>Scope(e.target.value)}><option value="relevant">Relevant skills</option><option value="all">All skills</option></select></label><button disabled={a.busy||running} onClick={()=>a.run(async()=>G(a.unwrap(await api.graph(id,{scope,...(ev?.status==='done'?{evaluation_id:ev.id}:{})}))))}>Load graph</button>{graph&&<Graph graph={graph}/>}</Card><Card title="Job applications"><button className="secondary" disabled={a.busy} onClick={()=>a.run(async()=>A(a.unwrap(await api.applications(id))))}>Refresh applications</button>{apps.map(x=><article className="skill" key={x.id}><h3>{x.applicant.full_name}</h3><p>{x.applicant.email} · {x.status}</p><Score value={x.score}/><div className="row">{['shortlisted','rejected','submitted'].map(s=><button className="secondary" key={s} disabled={a.busy} onClick={()=>a.run(async()=>{a.unwrap(await api.updateApplication(x.id,s));A(a.unwrap(await api.applications(id)))})}>{s}</button>)}</div></article>)}</Card></>}</>}
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { recruiter } from '../api/recruiterApi.js';
+import { useSession } from '../../../shared/services/session.js';
+import { BarList, Donut } from '../../../shared/components/charts.jsx';
+import { Button, Card, Empty, ErrorBlock, LoadingBlock, PageHeader, Stat, StatusBadge, useAsync } from '../../../shared/components/ui.jsx';
+import { COLORS, num, relTime } from '../../../shared/services/format.js';
+
+const MAX_JOBS = 15;
+
+export default function RecruiterPage() {
+  const { user } = useSession();
+  const navigate = useNavigate();
+  const { data, loading, error, reload } = useAsync(async () => {
+    const jobs = (await recruiter.jobs()).data;
+    const details = await Promise.all(jobs.slice(0, MAX_JOBS).map(async (j) => {
+      const [apps, evals] = await Promise.all([recruiter.applications(j.id), recruiter.evaluations(j.id)]);
+      return { job: j, apps: apps.data, evals: evals.data };
+    }));
+    return { jobs, details };
+  }, []);
+
+  const header = (
+    <PageHeader title={`Hiring overview${user.company_name ? ` · ${user.company_name}` : ''}`}
+      subtitle="Your roles, applicants and AI-assisted evaluations at a glance."
+      actions={<><Button variant="secondary" icon="chart" to="/evaluate">Evaluate CVs</Button><Button icon="plus" to="/postings?new=1">Post a job</Button></>} />
+  );
+  if (loading) return <>{header}<Card><LoadingBlock rows={6} /></Card></>;
+  if (error) return <>{header}<ErrorBlock error={error} onRetry={reload} /></>;
+  if (!data.jobs.length) {
+    return <>{header}<Card><Empty icon="briefcase" title="Post your first role"
+      text="Paste or upload a job description. Requirements are extracted automatically, and you can edit them before evaluating candidates."
+      action={<Button icon="plus" to="/postings?new=1">Post a job</Button>} /></Card></>;
+  }
+
+  const { jobs } = data;
+  const details = [...data.details].sort((a, b) => b.apps.length - a.apps.length || b.evals.length - a.evals.length);
+  const apps = details.flatMap((d) => d.apps);
+  const evals = details.flatMap((d) => d.evals.map((e) => ({ ...e, job: d.job })));
+  const evaluated = details.reduce((s, d) => s + (d.evals.find((e) => e.status === 'done')?.candidate_count || 0), 0);
+  const status = (s) => apps.filter((a) => a.status === s).length;
+  const skillDemand = {};
+  jobs.forEach((j) => j.requirements.forEach((r) => {
+    skillDemand[r.name] ||= { must: 0, all: 0 };
+    skillDemand[r.name].all += 1;
+    if (r.importance === 'must_have') skillDemand[r.name].must += 1;
+  }));
+  const demand = Object.entries(skillDemand).sort((a, b) => b[1].all - a[1].all || b[1].must - a[1].must).slice(0, 8);
+  const scored = details.map((d) => ({ d, best: Math.max(-1, ...d.apps.map((a) => a.score ?? -1)) }));
+
+  return (
+    <>
+      {header}
+      <div className="grid g4 mb">
+        <Stat icon="briefcase" label="Open roles" value={jobs.filter((j) => j.status === 'open').length} sub={`${jobs.length} total postings`} />
+        <Stat icon="users" tone="teal" label="Applicants" value={apps.length} sub={`${status('shortlisted')} shortlisted`} />
+        <Stat icon="chart" tone="purple" label="CVs evaluated" value={evaluated} sub={`${evals.length} evaluation runs`} />
+        <Stat icon="target" tone="orange" label="Best applicant score" value={apps.length ? num(Math.max(...apps.map((a) => a.score ?? 0))) : '—'} sub="Across all open roles" />
+      </div>
+
+      <div className="grid g3 mb">
+        <Card title="Applicants per role" sub="Busiest roles first">
+          <BarList items={details.slice(0, 8).map((d) => ({ label: d.job.title, value: d.apps.length, onClick: () => navigate(`/postings/${d.job.id}`) }))}
+            format={(v) => `${v} applicant${v === 1 ? '' : 's'}`} empty="No applicants yet" />
+        </Card>
+        <Card title="Application pipeline">
+          <Donut items={[
+            { label: 'Submitted', value: status('submitted'), color: COLORS.must },
+            { label: 'Shortlisted', value: status('shortlisted'), color: COLORS.green },
+            { label: 'Rejected', value: status('rejected'), color: '#f87171' },
+          ]} sub="applications" />
+        </Card>
+        <Card title="Most demanded skills" sub="Across your postings">
+          <BarList items={demand.map(([name, v]) => ({ label: name, value: v.all, sub: v.must ? `${v.must} must-have` : 'nice-to-have', color: v.must ? COLORS.must : COLORS.nice }))}
+            format={(v) => `${v} role${v === 1 ? '' : 's'}`} />
+        </Card>
+      </div>
+
+      <Card title="Your roles" pad={false} actions={<Button variant="ghost" size="sm" to="/postings">Manage jobs</Button>}>
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>Role</th><th>Status</th><th>Requirements</th><th>Applicants</th><th>Top applicant</th><th>Last evaluation</th><th className="right">Actions</th></tr></thead>
+            <tbody>{scored.map(({ d, best }) => {
+              const last = d.evals[0];
+              const must = d.job.requirements.filter((r) => r.importance === 'must_have').length;
+              return (
+                <tr key={d.job.id} className="click" onClick={() => navigate(`/postings/${d.job.id}`)}>
+                  <td><b>{d.job.title}</b><div className="small muted">{d.job.location || '—'} · posted {relTime(d.job.created_at)}</div></td>
+                  <td><StatusBadge status={d.job.status} /></td>
+                  <td className="muted">{must} must · {d.job.requirements.length - must} nice</td>
+                  <td>{d.apps.length}</td>
+                  <td>{best >= 0 ? <><b>{num(best)}</b><span className="muted">/100</span></> : <span className="muted">—</span>}</td>
+                  <td>{last ? <><StatusBadge status={last.status} /> <span className="small muted">{relTime(last.created_at)}</span></> : <span className="muted">Never</span>}</td>
+                  <td className="right nowrap" onClick={(e) => e.stopPropagation()}>
+                    {last?.status === 'done' && <Button variant="ghost" size="sm" to={`/evaluations/${last.id}`}>Results</Button>}
+                    <Button variant="ghost" size="sm" to={`/evaluate?job=${d.job.id}`}>Evaluate</Button>
+                    <Button variant="ghost" size="sm" to={`/graph?job=${d.job.id}`}>Graph</Button>
+                  </td>
+                </tr>
+              );
+            })}</tbody>
+          </table>
+        </div>
+      </Card>
+
+      {evals.length > 0 && (
+        <Card className="mt" title="Recent evaluations" pad={false}>
+          <table className="table">
+            <thead><tr><th>Role</th><th>Status</th><th>Candidates</th><th>Started</th><th /></tr></thead>
+            <tbody>{evals.sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 6).map((e) => (
+              <tr key={e.id} className="click" onClick={() => navigate(`/evaluations/${e.id}`)}>
+                <td className="strong">{e.job.title}</td><td><StatusBadge status={e.status} /></td>
+                <td>{e.candidate_count || `${e.progress.done}/${e.progress.total}`}</td><td className="muted">{relTime(e.created_at)}</td>
+                <td className="right"><Button variant="ghost" size="sm">Open</Button></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </Card>
+      )}
+    </>
+  );
+}
