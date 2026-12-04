@@ -1,5 +1,5 @@
 # Full stack, production-like:  cp .env.example .env && docker compose up -d --build
-# API: http://localhost:8000/api   ·   Swagger: http://localhost:8000/docs
+# App: http://localhost:8080   ·   API: http://localhost:8000/api   ·   Swagger: http://localhost:8000/docs
 name: cv-filter
 
 services:
@@ -41,15 +41,15 @@ services:
       retries: 5
       start_period: 20s
 
-  # Enable once ./frontend exists (nginx serving the built SPA, proxying /api -> backend:8000):
-  # frontend:
-  #   build: ./frontend
-  #   restart: unless-stopped
-  #   ports:
-  #     - "8080:80"
-  #   depends_on:
-  #     backend:
-  #       condition: service_healthy
+  # nginx serving the built SPA and proxying /api -> backend:8000
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
 
 volumes:
   mongo_data:

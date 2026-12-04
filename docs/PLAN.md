@@ -73,7 +73,7 @@ cv_profile + job.requirements → matching service (deterministic) → match_res
 
 ## 3. Backend: layered architecture
 
-**Stack:** Python 3.12, FastAPI, Pydantic v2, **PyMongo async API** (`AsyncMongoClient`; Motor is deprecated), httpx, tenacity, json-repair, rapidfuzz, PyMuPDF, python-docx, PyJWT, bcrypt, pydantic-settings, pytest.
+**Stack:** Python 3.12, FastAPI, Pydantic v2, **PyMongo async API** (`AsyncMongoClient`; Motor is deprecated), httpx, json-repair, rapidfuzz, pypdf, python-docx, PyJWT, bcrypt, pydantic-settings, pytest.
 
 ### 3.1 Folder structure
 
@@ -259,7 +259,7 @@ Based on our endpoint test (2026-12-04): default context is 4096 tokens (prompts
 | `format` | Pydantic `model_json_schema()` of the expected output |
 | temperature | 0 extraction · 0.3 explanations · 0.4 roadmap |
 | Timeout | 120 s per attempt |
-| Retries | 3 attempts, exponential backoff with jitter (tenacity) on timeout / 5xx / 524 |
+| Retries | 3 attempts, exponential backoff with jitter on timeout / 5xx / 524 |
 | Repair | strip code fences → `json_repair` → Pydantic validate → on `ValidationError` re-prompt with the error text |
 | Circuit breaker | 5 consecutive failures → skip LLM for 60 s → fallback directly |
 | Concurrency | asyncio semaphore = 1 |
@@ -275,7 +275,7 @@ Based on our endpoint test (2026-12-04): default context is 4096 tokens (prompts
 
 | Format | Parser | Notes |
 |---|---|---|
-| `.pdf` | PyMuPDF | If the text layer is empty (scanned PDF): 422 "scanned PDF not supported" (P2: gemma4 vision) |
+| `.pdf` | pypdf | If the text layer is empty (scanned PDF): 422 "scanned PDF not supported" (P2: gemma4 vision) |
 | `.docx` | python-docx | Paragraphs + tables |
 | `.doc` | `antiword` → fallback `soffice --headless --convert-to txt` | `antiword` is installed in the Docker image. Locally, install `antiword` or LibreOffice; if neither is found → 415 with a clear message |
 

@@ -5,7 +5,7 @@ from app.dtos.application_dto import ApplicationResponse
 from app.dtos.common import ApiResponse
 from app.dtos.gap_dto import CreateGapAnalysisRequest, GapAnalysisResponse, GapAnalysisSummary
 from app.dtos.job_dto import JobBrief
-from app.dtos.match_dto import skill_names
+from app.dtos.match_dto import score_breakdown, skill_names
 from app.dtos.recommendation_dto import RecommendationRequest, RecommendationResponse, RecommendedJob
 from app.dtos.roadmap_dto import CreateRoadmapRequest, RoadmapResponse, RoadmapSummary
 from app.entities.user import User
@@ -74,6 +74,7 @@ async def recommend_jobs(body: RecommendationRequest, user: User = Depends(requi
             RecommendedJob(
                 job=JobBrief.from_entity(r.job), match_id=r.match.id, score=r.match.score,  # type: ignore[arg-type]
                 must_have_coverage=r.match.must_have_coverage, experience_fit=r.match.experience_fit,
+                breakdown=score_breakdown(r.match, r.job),
                 matched_skills=skill_names(r.match, r.job, {"match"}),
                 partial_skills=skill_names(r.match, r.job, {"partial"}),
                 missing_skills=skill_names(r.match, r.job, {"missing"}),

@@ -29,8 +29,12 @@ def to_object_ids(values: Iterable[str | ObjectId]) -> list[ObjectId]:
     return [oid for oid in (to_object_id(v) for v in values) if oid is not None]
 
 
+# reference fields whose name does not end in "_id"
+_EXTRA_REF_KEYS = frozenset({"created_by"})
+
+
 def _is_ref_key(key: str) -> bool:
-    return key == "_id" or key.endswith("_id")
+    return key == "_id" or key.endswith("_id") or key in _EXTRA_REF_KEYS
 
 
 def to_mongo(value: Any, key: str = "") -> Any:

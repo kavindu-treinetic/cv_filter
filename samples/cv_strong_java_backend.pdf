@@ -1,0 +1,32 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 1083 >>
+stream
+BT /F1 10 Tf 13 TL 50 800 Td (Kasun Silva) Tj T* (Senior Software Engineer | kasun.silva@example.com) Tj T* () Tj T* (SUMMARY) Tj T* (Backend engineer with 7 years of experience building payment microservices in Java.) Tj T* () Tj T* (EXPERIENCE) Tj T* (Senior Software Engineer, PayStream \(2020-03 - Present\)) Tj T* (- Built Spring Boot microservices processing 2M transactions/day on PostgreSQL.) Tj T* (- Containerised services with Docker and deployed them to Kubernetes on AWS.) Tj T* (- Introduced Apache Kafka for event streaming between services.) Tj T* () Tj T* (Software Engineer, CodeLabs \(2017-06 - 2020-02\)) Tj T* (- Developed REST APIs with Java and Spring Boot; wrote JUnit tests.) Tj T* (- Set up CI/CD pipelines with Jenkins.) Tj T* () Tj T* (SKILLS) Tj T* (Java \(7 years\), Spring Boot, Microservices, PostgreSQL, Docker, Kubernetes, AWS, Apache Kafka, REST APIs, Git) Tj T* () Tj T* (EDUCATION) Tj T* (BSc in Computer Science, University of Colombo \(2013 - 2017\)) Tj T* () Tj T* (CERTIFICATIONS) Tj T* (AWS Certified Developer - Associate) Tj T* () Tj T* ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000185 00000 n 
+0000001320 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1446
+%%EOF

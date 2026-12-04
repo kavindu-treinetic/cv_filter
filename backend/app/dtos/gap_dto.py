@@ -65,7 +65,7 @@ class GapAnalysisResponse(BaseModel):
         have_not.sort(key=lambda i: (order[i.importance], i.status != "missing"))
         return cls(
             id=b.gap.id, profile_id=b.match.profile_id, job=JobBrief.from_entity(b.job),  # type: ignore[arg-type]
-            match=MatchScore.from_entity(b.match), have=have, have_not=have_not, summary=b.gap.summary,
+            match=MatchScore.build(b.match, b.job), have=have, have_not=have_not, summary=b.gap.summary,
             degraded=b.gap.degraded, created_at=b.gap.created_at,
         )
 

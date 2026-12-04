@@ -27,7 +27,7 @@ class SignupRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    email: str = Field(min_length=3, max_length=254)  # no format check on login: just look it up
     password: str = Field(min_length=1, max_length=72)
 
 

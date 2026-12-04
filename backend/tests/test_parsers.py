@@ -18,10 +18,8 @@ def make_docx(path):
 
 
 def make_pdf(path):
-    import pymupdf
-    doc = pymupdf.open()
-    doc.new_page().insert_text((72, 72), "Data Engineer skilled in Apache Spark and SQL")
-    doc.save(path)
+    from app.scripts.simple_pdf import text_pdf
+    path.write_bytes(text_pdf("Data Engineer\nskilled in Apache Spark and SQL"))
 
 
 def test_docx_text_and_tables(tmp_path):

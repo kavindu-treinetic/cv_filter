@@ -19,7 +19,7 @@ from app.dtos.evaluation_dto import (
 )
 from app.dtos.graph_dto import GraphResponse
 from app.dtos.job_dto import CreateJobRequest, JobResponse, UpdateJobRequest, UpdateRequirementsRequest
-from app.dtos.match_dto import skill_names
+from app.dtos.match_dto import score_breakdown, skill_names
 from app.entities.user import User
 from app.services.evaluation_service import EvaluationBundle
 
@@ -66,6 +66,7 @@ def _evaluation_response(b: EvaluationBundle) -> EvaluationResponse:
             rank=i + 1, profile_id=m.profile_id, label=profiles[m.profile_id].label, match_id=m.id,  # type: ignore[arg-type]
             score=m.score, must_have_coverage=m.must_have_coverage, nice_to_have_coverage=m.nice_to_have_coverage,
             experience_fit=m.experience_fit, total_years_experience=profiles[m.profile_id].total_years_experience,
+            breakdown=score_breakdown(m, job),
             matched_skills=skill_names(m, job, {"match"}), partial_skills=skill_names(m, job, {"partial"}),
             missing_skills=skill_names(m, job, {"missing"}),
         )

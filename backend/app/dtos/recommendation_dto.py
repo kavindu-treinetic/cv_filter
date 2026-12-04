@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field
 
 from app.dtos.job_dto import JobBrief
+from app.dtos.match_dto import ScoreBreakdown
 
 
 class RecommendationRequest(BaseModel):
@@ -14,6 +15,7 @@ class RecommendedJob(BaseModel):
     score: float
     must_have_coverage: float
     experience_fit: float
+    breakdown: ScoreBreakdown
     matched_skills: list[str]
     partial_skills: list[str]
     missing_skills: list[str]

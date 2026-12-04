@@ -53,3 +53,19 @@ def test_experience_fit(taxonomy):
     assert compute_match(p, j, taxonomy).experience_fit == 0.5
     p, j = make([skill("java", "Java")], [req("java", "Java")], cv_years=None, job_years=4)
     assert compute_match(p, j, taxonomy).experience_fit == 0.5
+
+
+def test_breakdown_parts_sum_to_score(taxonomy):
+    from app.dtos.match_dto import score_breakdown
+    cases = [
+        make([skill("java", "Java"), skill("docker", "Docker")],
+             [req("java", "Java"), req("docker", "Docker"), req("aws", "AWS", "nice_to_have")], cv_years=3, job_years=5),
+        make([skill("git", "Git")],  # must-have penalty applies
+             [req("java", "Java"), req("spring boot", "Spring Boot"), req("git", "Git", "nice_to_have")]),
+    ]
+    for profile, job in cases:
+        m = compute_match(profile, job, taxonomy)
+        b = score_breakdown(m, job)
+        assert abs(b.must_have + b.nice_to_have + b.experience - m.score) < 0.2
+        assert b.must_have_total + b.nice_to_have_total == len(job.requirements)
+    assert b.penalty > 0 and b.must_have_matched == 0 and b.nice_to_have_matched == 1

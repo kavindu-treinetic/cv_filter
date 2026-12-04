@@ -11,10 +11,10 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-import pymupdf
 from docx import Document
 
 from app.core.config import REPO_DIR
+from app.scripts.simple_pdf import text_pdf
 
 OUT = REPO_DIR / "samples"
 
@@ -109,10 +109,7 @@ Nice to have:
 
 
 def write_pdf(path: Path, text: str) -> None:
-    doc = pymupdf.open()
-    page = doc.new_page()
-    page.insert_textbox(pymupdf.Rect(50, 50, 545, 800), text, fontsize=10)
-    doc.save(path)
+    path.write_bytes(text_pdf(text))
 
 
 def write_docx(path: Path, text: str) -> None:
