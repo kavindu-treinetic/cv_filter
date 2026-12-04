@@ -92,6 +92,7 @@ Indexes: `{ owner_id: 1, created_at: -1 }`, `{ owner_id: 1, sha256: 1 }` unique 
   extractor_version: Int32,          // bump when prompts/taxonomy change → re-extract
   status: "processing" | "ready" | "degraded" | "failed",
   // degraded = LLM unavailable, only taxonomy keywords (still grounded)
+  // (extraction is synchronous today, so stored profiles are "ready" or "degraded")
 
   skills: [{
     key: String,          // canonical lowercase key, e.g. "kubernetes"
@@ -170,7 +171,8 @@ Indexes: `{ visibility: 1, status: 1, created_at: -1 }`, `{ requirement_keys: 1 
     requirement_key: String,
     status: "match" | "partial" | "missing",
     cv_skill_key: String | null,  // which CV skill satisfied it (refers into the profile)
-    reason_code: "exact" | "alias" | "same_category" | "years_below_min" | "absent"
+    reason_code: "exact" | "related" | "years_below_min" | "absent"
+    // related = the CV has a taxonomy-related skill (e.g. Docker for Kubernetes) -> partial
   }],
   explanation: String | null,  // short LLM "why this fits"; only for top recommendations, cached
   computed_at: Date
@@ -225,6 +227,7 @@ Index: `{ applicant_id: 1, created_at: -1 }`.
   _id: ObjectId,
   job_id: ObjectId,
   recruiter_id: ObjectId,
+  job_version: Int32,               // job.version at run time -> API reports `stale` if requirements changed
   profile_ids: [ObjectId],          // candidates in this run
   status: "queued" | "running" | "done" | "failed",
   progress: { done: Int32, total: Int32 },
@@ -237,6 +240,7 @@ Index: `{ applicant_id: 1, created_at: -1 }`.
     interview_questions: [String]
   } | null,
   degraded: Boolean,
+  warnings: [String],               // e.g. "A CV could not be processed (...)"
   error: String | null,
   created_at: Date, finished_at: Date | null
 }
@@ -258,7 +262,8 @@ Index: `{ job_id: 1, applicant_id: 1 }` unique.
 
 ```js
 { _id, task: String, model: String, attempts: Int32, latency_ms: Int32,
-  outcome: "ok" | "repaired" | "fallback" | "error", error_code: String | null, created_at: Date }
+  outcome: "ok" | "recovered" | "failed" | "circuit_open", error_code: String | null, created_at: Date }
+// recovered = succeeded after a retry or a re-prompt; failed = caller fell back to a template
 ```
 Index: `{ created_at: 1 }` with **TTL 7 days**. No prompts, no responses, no personal data.
 

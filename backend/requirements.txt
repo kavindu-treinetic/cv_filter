@@ -1,0 +1,13 @@
+fastapi>=0.115,<1
+uvicorn[standard]>=0.32
+pydantic[email]>=2.9,<3
+pydantic-settings>=2.6
+pymongo>=4.13,<5
+httpx>=0.28
+json-repair>=0.30
+rapidfuzz>=3.10
+pypdf>=5.1
+python-docx>=1.1
+python-multipart>=0.0.18
+PyJWT>=2.10
+bcrypt>=4.2

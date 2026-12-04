@@ -1,0 +1,25 @@
+# secrets
+.env
+backend/.env
+
+# local data (uploads + db); keep the folder itself
+data/*
+!data/uploads/
+data/uploads/*
+!data/uploads/.gitkeep
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+
+# node
+node_modules/
+dist/
+
+# editors
+.vscode/
+.idea/
