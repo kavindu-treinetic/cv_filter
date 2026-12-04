@@ -1,3 +1,149 @@
-import React,{useState,useEffect} from 'react';import {applicant} from '../api/applicantApi';import {files} from '../../files/api/filesApi';import {profiles} from '../../profiles/api/profilesApi';import {jobs} from '../../jobs/api/jobsApi';import {Card,Select,Upload,Status,useAction,validateFile,Score,Tags,pct} from '../../../shared/components/ui';
-export default function ApplicantPage(){const a=useAction();const [ps,P]=useState([]),[js,J]=useState([]),[pid,Pid]=useState(''),[cv,Cv]=useState(null),[source,S]=useState('text'),[jd,JD]=useState(''),[jf,JF]=useState(null),[jid,Jid]=useState(''),[gap,G]=useState(null),[road,R]=useState(null),[weeks,W]=useState(4),[hours,H]=useState(10),[gh,GH]=useState([]),[rh,RH]=useState([]),[rec,Rec]=useState(null),[apps,Apps]=useState([]);async function refresh(){P(a.unwrap(await profiles.list()));J(a.unwrap(await jobs.list()).items);GH(a.unwrap(await applicant.gaps()));RH(a.unwrap(await applicant.roadmaps()));Apps(a.unwrap(await applicant.applications()));}useEffect(()=>{a.run(refresh)},[]);async function profile(){if(!cv){if(!pid)throw Error('Select a CV profile or upload a CV.');return pid;}const f=a.unwrap(await files.upload(validateFile(cv),'cv'));const p=a.unwrap(await profiles.create(f.id));Pid(p.id);Cv(null);P(a.unwrap(await profiles.list()));return p.id;}
-return <><div className="heading"><span className="eyebrow">APPLICANT WORKSPACE</span><h1>Career gap analysis</h1><p>Compare your experience with a target role and create your learning plan.</p></div><Status action={a}/><Card title="1 · Your CV and target role"><div className="columns"><div><Select label="Existing CV profile" value={pid} onChange={v=>{Pid(v);Cv(null)}} items={ps}/><label>Or upload a new CV<Upload onChange={x=>Cv(x[0])}/></label></div><div><label>Target source<select value={source} onChange={e=>S(e.target.value)}><option value="text">Paste job description</option><option value="file">Upload JD</option><option value="job">Published job</option></select></label>{source==='text'?<label>Job description<textarea value={jd} onChange={e=>JD(e.target.value)} rows={5}/></label>:source==='file'?<Upload onChange={x=>JF(x[0])}/>:<Select label="Job" value={jid} onChange={Jid} items={js}/>}</div></div><button disabled={a.busy} onClick={()=>a.run(async()=>{if(source==='text'&&(jd.trim().length<30||jd.length>15000))throw Error('JD must contain 30–15,000 characters.');if(source==='job'&&!jid)throw Error('Select a job.');if(source==='file')validateFile(jf);const profile_id=await profile();const target=source==='text'?{jd_text:jd.trim()}:source==='job'?{job_id:jid}:{jd_file_id:a.unwrap(await files.upload(jf,'jd')).id};G(a.unwrap(await applicant.gap({profile_id,...target})));R(null);GH(a.unwrap(await applicant.gaps()));})}>Analyze career gaps</button></Card>{gap&&<><Card title={gap.job.title}><Score value={gap.match.score}/><p>Required coverage: {pct(gap.match.must_have_coverage)} · Experience fit: {pct(gap.match.experience_fit)}</p><p>{gap.summary}</p>{gap.degraded&&<p className="warning">Limited analysis mode</p>}<div className="columns">{[['What you have',gap.have],['What you haven’t evidenced',gap.have_not]].map(([title,items])=><div key={title}><h3>{title}</h3>{items.map(x=><article className="skill" key={x.requirement_key}><strong>{x.requirement_name}</strong><small>{x.status} · {x.importance.replaceAll('_',' ')}</small><p>{x.explanation}</p>{x.evidence&&<blockquote>{x.evidence}</blockquote>}</article>)}{!items.length&&<p>No items.</p>}</div>)}</div></Card><Card title="2 · Upskilling roadmap"><div className="columns"><label>Weeks<input type="number" min="1" max="52" value={weeks} onChange={e=>W(e.target.value)}/></label><label>Hours per week<input type="number" min="1" max="40" value={hours} onChange={e=>H(e.target.value)}/></label></div><button disabled={a.busy} onClick={()=>a.run(async()=>{if(!Number.isInteger(+weeks)||weeks<1||weeks>52||!Number.isInteger(+hours)||hours<1||hours>40)throw Error('Invalid duration or weekly hours.');R(a.unwrap(await applicant.roadmap({gap_analysis_id:gap.id,timeframe_weeks:+weeks,hours_per_week:+hours})));RH(a.unwrap(await applicant.roadmaps()));})}>Generate roadmap</button></Card></>}{road&&<Card title={`${road.timeframe_weeks}-week roadmap · ${road.job_title}`}>{road.degraded&&<p className="warning">Limited mode</p>}{road.phases.map((p,i)=><article className="phase" key={i}><h3>Weeks {p.week_start}–{p.week_end}</h3><Tags items={p.focus_skills}/><h4>Objectives</h4><ul>{p.objectives.map((x,i)=><li key={i}>{x}</li>)}</ul><h4>Activities</h4><ul>{p.activities.map((x,i)=><li key={i}>{x}</li>)}</ul><p><b>Project:</b> {p.project}</p><p><b>Milestone:</b> {p.milestone}</p></article>)}</Card>}<Card title="Saved analyses & roadmaps"><div className="columns"><div>{gh.map(x=><button className="secondary" key={x.id} disabled={a.busy} onClick={()=>a.run(async()=>{G(a.unwrap(await applicant.gapDetail(x.id)));R(null)})}>{x.job.title} · {x.score}%</button>)}</div><div>{rh.map(x=><button className="secondary" key={x.id} disabled={a.busy} onClick={()=>a.run(async()=>R(a.unwrap(await applicant.roadmapDetail(x.id))))}>{x.timeframe_weeks} weeks · {new Date(x.created_at).toLocaleDateString()}</button>)}</div></div></Card><Card title="Recommended jobs"><button disabled={a.busy} onClick={()=>a.run(async()=>Rec(a.unwrap(await applicant.recommend({profile_id:await profile(),limit:10}))))}>Find matching jobs</button>{rec?.items.map(x=><article className="skill" key={x.job.id}><h3>{x.job.title}</h3><Score value={x.score}/><p>{x.explanation}</p><Tags items={x.matched_skills}/><button className="secondary" disabled={a.busy} onClick={()=>a.run(async()=>{a.unwrap(await jobs.apply(x.job.id,rec.profile_id));Apps(a.unwrap(await applicant.applications()));})}>Apply</button></article>)}</Card><Card title="My applications">{apps.length?apps.map(x=><p key={x.id}>{x.job.title} · {x.status}</p>):<p>No applications yet.</p>}</Card></>}
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { applicant } from '../api/applicantApi.js';
+import { profiles } from '../../profiles/api/profilesApi.js';
+import { useSession } from '../../../shared/services/session.js';
+import { BarList, ColumnChart, Donut, ScoreRing } from '../../../shared/components/charts.jsx';
+import { Badge, Button, Card, Empty, ErrorBlock, Icon, LoadingBlock, PageHeader, Stat, StatusBadge, useAsync } from '../../../shared/components/ui.jsx';
+import { COLORS, groupBy, num, relTime } from '../../../shared/services/format.js';
+
+export default function ApplicantPage() {
+  const { user } = useSession();
+  const navigate = useNavigate();
+  const { data, loading, error, reload } = useAsync(async () => {
+    const [ps, gaps, roads, apps] = await Promise.all([
+      profiles.list(), applicant.gaps(), applicant.roadmaps(), applicant.applications(),
+    ]);
+    const latest = ps.data[0] ? (await profiles.detail(ps.data[0].id)).data : null;
+    return { profiles: ps.data, gaps: gaps.data, roadmaps: roads.data, apps: apps.data, latest };
+  }, []);
+
+  const first = user.full_name.split(' ')[0];
+  const header = (
+    <PageHeader title={`Welcome back, ${first}`} subtitle="Here is where your career profile stands today."
+      actions={<><Button variant="secondary" icon="upload" to="/documents">Upload CV</Button><Button icon="columns" to="/gap">New gap analysis</Button></>} />
+  );
+  if (loading) return <>{header}<Card><LoadingBlock rows={5} /></Card></>;
+  if (error) return <>{header}<ErrorBlock error={error} onRetry={reload} /></>;
+
+  const { gaps, roadmaps, apps, latest } = data;
+  if (!data.profiles.length) {
+    return (
+      <>
+        {header}
+        <Card>
+          <Empty icon="file" title="Start with your CV"
+            text="Upload a CV (PDF, DOC or DOCX). We extract your skills (each one backed by a quote from your CV) and compare them with any job."
+            action={<Button icon="upload" to="/gap">Upload CV and analyse a job</Button>} />
+          <div className="grid g3 mt">
+            {[['1 · Upload', 'file', 'Your CV is parsed and skills are verified against the text.'],
+              ['2 · Compare', 'columns', 'See what you have and what you haven’t for a target role.'],
+              ['3 · Plan', 'route', 'Get a week-by-week roadmap for 4 weeks, 3 or 6 months.']].map(([t, i, d]) => (
+              <div className="callout gray" key={t}><Icon name={i} /><div className="strong mt-sm">{t}</div><div className="small muted">{d}</div></div>
+            ))}
+          </div>
+        </Card>
+      </>
+    );
+  }
+
+  const best = gaps.reduce((b, g) => (!b || g.score > b.score ? g : b), null);
+  const history = [...gaps].reverse().slice(-10);
+  const byStatus = groupBy(apps, 'status');
+  const skillsByCat = latest ? Object.entries(groupBy(latest.skills, 'category')).sort((a, b) => b[1].length - a[1].length) : [];
+  const latestGap = gaps[0];
+
+  return (
+    <>
+      {header}
+      <div className="grid g4 mb">
+        <Stat icon="target" label="Best match score" value={best ? num(best.score) : '—'} sub={best?.job.title} />
+        <Stat icon="columns" tone="teal" label="Gap analyses" value={gaps.length} sub={latestGap ? `Last ${relTime(latestGap.created_at)}` : 'None yet'} />
+        <Stat icon="route" tone="purple" label="Roadmaps" value={roadmaps.length} sub={roadmaps[0] ? `${roadmaps[0].timeframe_weeks}-week plan` : 'None yet'} />
+        <Stat icon="briefcase" tone="orange" label="Applications" value={apps.length} sub={`${(byStatus.shortlisted || []).length} shortlisted`} />
+      </div>
+
+      <div className="grid g-2-1 mb">
+        <Card title="Match score history" sub="Each bar is one gap analysis · click to open">
+          {history.length ? (
+            <ColumnChart items={history.map((g) => ({ label: g.job.title, value: g.score, id: g.id }))} onSelect={(it) => navigate(`/gap/${it.id}`)} />
+          ) : <Empty icon="columns" title="No analyses yet" text="Compare your CV with a job to see your score." action={<Button to="/gap">Run a gap analysis</Button>} />}
+        </Card>
+        <Card title="Applications" sub="By recruiter decision">
+          {apps.length ? (
+            <Donut items={[
+              { label: 'Submitted', value: (byStatus.submitted || []).length, color: COLORS.must },
+              { label: 'Shortlisted', value: (byStatus.shortlisted || []).length, color: COLORS.green },
+              { label: 'Rejected', value: (byStatus.rejected || []).length, color: '#f87171' },
+            ]} sub="applications" />
+          ) : <Empty icon="briefcase" title="No applications yet" action={<Button variant="secondary" to="/recommendations">Find matching jobs</Button>} />}
+        </Card>
+      </div>
+
+      <div className="grid g-2-1 mb">
+        <Card title="Your skill profile" sub={latest ? `${latest.skills.length} skills from your latest CV · ${latest.total_years_experience != null ? `${num(latest.total_years_experience, 1)} years experience` : 'experience not stated'}` : ''}
+          actions={<Button variant="ghost" size="sm" to="/documents">Review profile</Button>}>
+          <div className="grid g2">
+            <BarList items={skillsByCat.map(([c, xs]) => ({ label: c, value: xs.length }))} color={COLORS.experience} />
+            <div>
+              <div className="mini-label">Strongest evidence</div>
+              <div className="chips">{latest?.skills.slice(0, 14).map((s) => <span className="chip match" key={s.key} title={s.evidence}>{s.name}</span>)}</div>
+            </div>
+          </div>
+        </Card>
+        <Card title="Next steps">
+          <div className="stack-sm">
+            {latestGap ? (
+              <button className="list-btn" onClick={() => navigate(`/gap/${latestGap.id}`)}>
+                <span className="row" style={{ flexWrap: 'nowrap' }}><ScoreRing value={latestGap.score} size={44} stroke={5} />
+                  <span><b>{latestGap.job.title}</b><br /><span className="small muted">Latest analysis · turn its gaps into a plan</span></span></span>
+                <Icon name="arrowRight" />
+              </button>
+            ) : null}
+            {roadmaps[0] && (
+              <button className="list-btn" onClick={() => navigate(`/roadmap/${roadmaps[0].id}`)}>
+                <span><b>Continue your {roadmaps[0].timeframe_weeks}-week roadmap</b><br /><span className="small muted">Created {relTime(roadmaps[0].created_at)}</span></span><Icon name="arrowRight" />
+              </button>
+            )}
+            <button className="list-btn" onClick={() => navigate('/recommendations')}>
+              <span><b>See jobs that fit your CV</b><br /><span className="small muted">Ranked by your verified skills</span></span><Icon name="arrowRight" />
+            </button>
+            <button className="list-btn" onClick={() => navigate('/jobs')}>
+              <span><b>Browse the job board</b><br /><span className="small muted">Open public roles</span></span><Icon name="arrowRight" />
+            </button>
+          </div>
+        </Card>
+      </div>
+
+      <Card title="Recent analyses" pad={false} actions={<Button variant="ghost" size="sm" to="/history">View all</Button>}>
+        {gaps.length ? (
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Role</th><th>Company</th><th>Score</th><th>Mode</th><th>When</th></tr></thead>
+              <tbody>
+                {gaps.slice(0, 6).map((g) => (
+                  <tr key={g.id} className="click" onClick={() => navigate(`/gap/${g.id}`)}>
+                    <td className="strong">{g.job.title}</td><td className="muted">{g.job.company || 'Pasted JD'}</td>
+                    <td><b>{num(g.score)}</b><span className="muted">/100</span></td>
+                    <td>{g.degraded ? <Badge tone="amber">Fallback</Badge> : <Badge tone="indigo">AI</Badge>}</td>
+                    <td className="muted">{relTime(g.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <div className="card-body muted">No analyses yet.</div>}
+      </Card>
+      {apps.length > 0 && (
+        <Card title="My applications" className="mt" pad={false}>
+          <table className="table">
+            <thead><tr><th>Role</th><th>Company</th><th>Status</th><th>Applied</th></tr></thead>
+            <tbody>{apps.slice(0, 6).map((a) => (
+              <tr key={a.id}><td className="strong">{a.job.title}</td><td className="muted">{a.job.company}</td><td><StatusBadge status={a.status} /></td><td className="muted">{relTime(a.created_at)}</td></tr>
+            ))}</tbody>
+          </table>
+        </Card>
+      )}
+    </>
+  );
+}

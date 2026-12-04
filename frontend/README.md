@@ -1,17 +1,77 @@
-# Career Intelligence frontend
-React / Vite, feature-based JavaScript structure. Uses the provided backend without changes. No mock API is used by the application.
+# Skillmap frontend
+
+React 18 + Vite + React Router. Plain JavaScript and dependency-free SVG/CSS charts, using the colours and
+layout of the Skillmap mock-ups. API contract: [../docs/API.md](../docs/API.md).
 
 ## Run
-1. Place this `frontend` directory beside the existing `backend` directory. Configure and start the backend using its README (MongoDB and company Ollama endpoint required). API default: http://localhost:8000.
-2. `cd frontend`, `npm install`, `npm run dev`. Open http://localhost:5173.
-3. Optional: copy `.env.example` to `.env` and set `VITE_API_BASE_URL` for a remote API; configure backend CORS accordingly. The default Vite dev proxy forwards `/api` to localhost:8000. Production hosting needs an equivalent reverse proxy or the environment variable at build time, and SPA history fallback.
-4. `npm test` runs dependency-free mocked fetch contract tests; `npm run build` compiles production assets after dependency installation.
 
-## Flow
-Sign up as a recruiter (company required), create a job, upload CVs and start an evaluation. Polling checks queued/running evaluations, then displays ranking and graph. Sign up as a separate applicant, upload a CV, analyze against a pasted/uploaded JD or public job, and generate a roadmap. Documents page manages files and extracted profiles; job board browses and applies. Health panel displays backend service state. Auth token is kept in sessionStorage. No LLM credentials in frontend.
+```bash
+# backend first: see ../backend/README.md (API on :8000, seeded)
+npm install
+npm run dev            # http://localhost:5173  (Vite proxies /api -> http://localhost:8000)
+npm run build          # production bundle in dist/
+```
+Demo logins (after the backend seed): `applicant@example.com` / `recruiter@example.com`, password `Demo@12345`.
 
-## Verification status
-All 34 controller endpoints have frontend API wrappers and UI entry points (auth/me runs when restoring a session). The tests exercise request method/path/body and envelope handling with mocked fetch, not live backend. Live tests and production build could not run in the sandbox: npm registry DNS failed; backend import fails on missing json_repair and pymongo is absent; MongoDB and company model are not available/configured here. No claim of live integration success. Run the browser workflow above on the team machine and inspect Network for actual responses. Use synthetic CVs.
+## Tests
 
-## Architecture
-`features/<domain>/api` owns domain calls; `features/<domain>/pages` owns workspace screens; `shared/services/http.js` owns bearer authentication and envelope parsing; `shared/components` owns reusable controls; `routes` owns route selection; `layouts` owns navigation and health. SVG graph avoids an additional dependency. Score values are shown as returned by the backend (0–100); coverage and experience fit are ratios (0–1).
+| Command | What it checks | Needs |
+|---|---|---|
+| `npm test` | API client contract with mocked `fetch` (37 tests) | nothing |
+| `node tests/live-contract.mjs` | Every API call the UI makes, against the live stack, checking every field the screens read | backend + `npm run dev` |
+| `npm run test:e2e` | **Playwright** browser journeys (see below) | backend running + seeded |
+| `npm run test:e2e:headed` | Same, with a visible browser | same |
+
+Playwright uses your installed **Google Chrome** (`channel: 'chrome'`), so no browser download is needed. Use
+`PW_CHANNEL=chromium` after `npx playwright install chromium` if Chrome is not installed. It starts `npm run dev`
+automatically when :5173 is free. Reports: `npx playwright show-report`.
+
+| Spec | Covers |
+|---|---|
+| `tests/e2e/auth.spec.js` | Sign-in screen for anonymous users, wrong password, applicant & recruiter self sign-up, duplicate e-mail, role-based routing, session restore |
+| `tests/e2e/applicant.spec.js` | Upload CV → skills with verbatim evidence → gap analysis (published job + pasted JD) → 4-week roadmap with plan checks + Markdown export → job matches + apply → job board → dashboard & history |
+| `tests/e2e/recruiter.spec.js` | Post job (requirements extracted) → edit requirements (alias `k8s` → Kubernetes, version bump) → evaluate 3 CVs → ranking, recommendation, **prompt-injection CV ranked last** → blind toggle + CV profile → skill graph selection & filters → dashboard → close/reopen |
+| `tests/e2e/documents.spec.js` | Client-side file-type validation, server magic-byte rejection, JD upload / details / confirmed delete, legacy `.doc`, model-endpoint widget |
+
+The journeys call the real `gemma4:26b` endpoint, so they take a few minutes. If the model is down they still pass
+through the fallback path (the UI shows "fallback" badges instead).
+
+## Structure
+
+```
+src/
+├── App.jsx                     session + toasts
+├── routes/AppRouter.jsx        role-based routes
+├── layouts/DashboardLayout.jsx sidebar, navigation, live model-endpoint widget (/api/health)
+├── styles/index.css            design system (colours, cards, badges, tables, timeline, graph)
+├── shared/
+│   ├── components/ui.jsx        buttons, cards, forms, modals, toasts, AI progress, data hooks
+│   ├── components/charts.jsx    score ring, meters, score-breakdown bars, bar list, donut, columns, radar
+│   ├── components/ProfileView.jsx  CV profile: skills by competency with verbatim evidence
+│   └── services/                http client, health, session context, formatting helpers
+└── features/<domain>/{api,pages}
+    ├── auth         AuthPage: sign in / sign up (role cards)
+    ├── applicant    ApplicantPage (dashboard) · GapAnalysisPage · RoadmapPage · RecommendationsPage · HistoryPage · CvPicker
+    ├── recruiter    RecruiterPage (dashboard) · PostingsPage · PostingDetailPage · EvaluationPage · SkillGraphPage
+    ├── jobs         JobsPage: public job board (search, filters, apply, "analyse my fit")
+    ├── files        FilesPage: uploads, extraction, details, download, delete
+    └── profiles     api only (used by several pages)
+```
+
+## Where each API is used
+
+| API | Screen |
+|---|---|
+| `GET /api/health` | Sidebar "Model endpoint" widget (status, circuit, p50 latency) |
+| `POST /api/auth/signup`, `/login`, `GET /me` | AuthPage, session restore in App |
+| `POST/GET/DELETE /api/files…`, `/download` | Documents page, CV picker, JD upload in gap analysis / job posting / evaluation |
+| `POST/GET /api/profiles…` | CV picker, Documents, dashboard skill profile, recruiter CV modals |
+| `GET /api/jobs`, `/jobs/{id}`, `POST /jobs/{id}/apply` | Job board, gap-analysis job picker, job matches |
+| `/api/applicant/gap-analyses…` | Gap analysis (new, detail, re-run), dashboard, history, roadmap index |
+| `/api/applicant/roadmaps…` | Roadmap timeline, regenerate, history |
+| `/api/applicant/recommendations` | Job matches (comparison chart + side-by-side table) |
+| `/api/applicant/applications` | Dashboard donut, history, "Applied" badges |
+| `/api/recruiter/jobs…` (create, list, get, patch, requirements) | Jobs, job detail (details form, requirements editor) |
+| `/api/recruiter/jobs/{id}/evaluations`, `/evaluations/{id}` | Evaluation start + live polling, results, dashboard |
+| `/api/recruiter/jobs/{id}/graph` | Skill knowledge graph |
+| `/api/recruiter/jobs/{id}/applications`, `PATCH /applications/{id}` | Job detail pipeline (kanban), dashboard, blind-ranking names |
