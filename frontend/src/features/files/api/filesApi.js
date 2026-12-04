@@ -1,0 +1,2 @@
+import {get,post,request} from '../../../shared/services/http.js';
+export const files={upload:(file,kind)=>{const body=new FormData();body.append('file',file);body.append('kind',kind);return post('/api/files',body);},list:kind=>get('/api/files',{kind}),detail:id=>get(`/api/files/${id}`),download:id=>request(`/api/files/${id}/download`,{blob:true}),remove:id=>request(`/api/files/${id}`,{method:'DELETE'})};

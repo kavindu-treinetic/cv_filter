@@ -1,0 +1,2 @@
+import {get,post} from '../../../shared/services/http.js';
+const p='/api/applicant';export const applicant={gap:b=>post(p+'/gap-analyses',b),gaps:()=>get(p+'/gap-analyses'),gapDetail:id=>get(p+'/gap-analyses/'+id),roadmap:b=>post(p+'/roadmaps',b),roadmaps:()=>get(p+'/roadmaps'),roadmapDetail:id=>get(p+'/roadmaps/'+id),recommend:b=>post(p+'/recommendations',b),applications:()=>get(p+'/applications')};
